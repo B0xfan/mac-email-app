@@ -12,6 +12,7 @@ extension SelfTest {
         func check(_ name: String, _ cond: Bool) { print((cond ? "PASS " : "FAIL ") + name); if !cond { ok = false } }
         nonisolated(unsafe) var mcalls: [String] = []
         nonisolated(unsafe) var failIDs: [String] = [], failFrom: [String] = []   // the pretend Gmail refuses these (an archive of the id, a filter on the address)
+        nonisolated(unsafe) var existsFrom: [String] = []   // the pretend Gmail already has the same block filter for these
         StubProtocol.handler = { req in
             let u = req.url!.absoluteString, b = String(data: req.httpBody ?? Data(), encoding: .utf8) ?? ""
             if u.contains("oauth2") || u.contains("token") && !u.contains("gmail") { return (200, #"{"access_token":"AT","expires_in":3600}"#) }
@@ -20,6 +21,7 @@ extension SelfTest {
             if u.hasSuffix("/labels") && req.httpMethod == "POST" { return (200, "{\"id\":\"L_\(name)\",\"name\":\"\(name)\"}") }
             if u.hasSuffix("/labels") && req.httpMethod == "GET" { return (200, #"{"labels":[{"id":"L_Blocked","name":"Blocked"},{"id":"L_Snoozed","name":"Snoozed"}]}"#) }
             if u.hasSuffix("/settings/filters") && req.httpMethod == "POST" && failFrom.contains(where: { b.contains($0) }) { return (400, #"{"error":{"message":"no"}}"#) }
+            if u.hasSuffix("/settings/filters") && req.httpMethod == "POST" && existsFrom.contains(where: { b.contains($0) }) { return (400, #"{"error":{"message":"Filter already exists"}}"#) }
             if u.hasSuffix("batchModify") && failIDs.contains(where: { b.contains("\"\($0)\"") }) { return (400, #"{"error":{"message":"no"}}"#) }
             if u.hasSuffix("/settings/filters") && req.httpMethod == "POST" { return (200, #"{"id":"F1"}"#) }
             return (200, "{}")
@@ -178,6 +180,11 @@ extension SelfTest {
               bl.0 == ["mu4", "mu5", "mu6"] && mcalls.filter { $0.hasPrefix("POST") && $0.contains("/settings/filters") }.count == 3 && bl.1 == "Blocked 3 senders. They were not told.")
         mcalls = []; await pick([3, 4]); await store.bulkBlock(wholeCompany: true)
         check("group action: Block everyone at their companies makes one filter per company", mcalls.filter { $0.hasPrefix("POST") && $0.contains("/settings/filters") }.count == 1 && mcalls.contains { $0.contains("@x.example") })
+        // Gmail answers 400 "Filter already exists" when the same block filter is there (made earlier, e.g. on the other device): that is a block, not a failure
+        await reset(); await MainActor.run { store.status = "" }; existsFrom = ["p6@x.example"]; await pick([5]); await store.bulkBlock(wholeCompany: false); existsFrom = []
+        let ex = await MainActor.run { (store.inbox.contains { $0.id == "mu6" }, store.status) }
+        let exListed = mcalls.contains { $0.hasPrefix("GET") && $0.contains("/messages") }   // still looks for their old inbox mail to move
+        check("block: a filter Gmail already has counts as blocked, and their old mail is still moved", !ex.0 && ex.1.hasPrefix("Blocked ") && exListed)
 
 
         // ---- fix round 1
