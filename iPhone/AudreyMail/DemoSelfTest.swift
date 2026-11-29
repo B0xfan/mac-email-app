@@ -428,6 +428,16 @@ enum DemoSelfTest {
         await store.openFolder("Label_receipts"); let flWarned = store.banner != nil
         box.with { $0.failRead = [] }; await store.openFolder("Label_receipts")
         check("a folder email that could not load warns, and the warning goes once a pull down loads them all", flWarned && store.banner == nil && store.folderMails.contains { $0.id == "m5" })
+        // Sent stuck on "Loading…" (John 2026-11-29): leave a list mid-load and come back, open one twice at once, switch lists mid-load
+        let snLeft = Task { await store.openList(.label("SENT")) }; await Task.yield(); snLeft.cancel(); await snLeft.value
+        let snA = store.folderLoading
+        await store.openList(.label("SENT")); let snB = store.folderLoading
+        async let snTwice1: Void = store.openList(.label("SENT")); async let snTwice2: Void = store.openList(.label("SENT")); _ = await (snTwice1, snTwice2)
+        let snC = store.folderLoading
+        let snSwitch = Task { await store.openFolder("Label_receipts") }; await Task.yield()
+        await store.openList(.label("SENT")); await snSwitch.value; let snD = store.folderLoading
+        print("INFO sent loading after: left mid-load \(snA), came back \(snB), opened twice \(snC), switched lists \(snD)")
+        check("Sent never stays on Loading: leaving mid-load, coming back, opening twice and switching lists all end loaded", !snA && !snB && !snC && !snD)
         let travel = store.folders.first { $0.name == "Travel" }!
         let nb = store.folderMails.first { $0.id == "m5" }!
         store.archive(nb); await store.settle()
