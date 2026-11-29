@@ -75,7 +75,8 @@ public final class BlockFlow: @unchecked Sendable {
         if let why = BlockRules.refusal(a, wholeCompany: wholeCompany, myAddresses: myAddresses, accountEmail: accountEmail) { throw BlockRefused(reason: why) }
         let label = try await ensureLabel()
         let from = Self.target(a, wholeCompany: wholeCompany)
-        _ = try await gmail.createFilter(from: from, addLabel: label)
+        do { _ = try await gmail.createFilter(from: from, addLabel: label) }
+        catch GmailError.http(400, let m) where m.localizedCaseInsensitiveContains("filter already exists") {}   // the same block is already in Gmail (made earlier or on the other device)
         do {
             let ids = try await gmail.listIDs(q: "from:\(GmailQuery.term(from)) in:inbox", max: GmailClient.all)
             try await change(ids, [label], ["INBOX"])
