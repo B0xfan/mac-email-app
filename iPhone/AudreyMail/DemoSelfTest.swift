@@ -424,6 +424,10 @@ enum DemoSelfTest {
         check("deleting a folder removes only the label: its emails stay", box.with { b in !b.labels.contains { $0.name == "Taxes" } && b.msgs.count == msgCount && b.msgs.first { $0.id == "m9" }?.labels.contains("Label_taxes") == false } && !store.folders.contains { $0.name == "Taxes" })
         await store.openFolder("Label_receipts")
         check("opening a folder lists its emails", store.folderMails.contains { $0.id == "m5" } && store.folderMails.allSatisfy { $0.labels.contains("Label_receipts") })
+        store.banner = nil; box.with { $0.failRead = ["m5"] }
+        await store.openFolder("Label_receipts"); let flWarned = store.banner != nil
+        box.with { $0.failRead = [] }; await store.openFolder("Label_receipts")
+        check("a folder email that could not load warns, and the warning goes once a pull down loads them all", flWarned && store.banner == nil && store.folderMails.contains { $0.id == "m5" })
         let travel = store.folders.first { $0.name == "Travel" }!
         let nb = store.folderMails.first { $0.id == "m5" }!
         store.archive(nb); await store.settle()
