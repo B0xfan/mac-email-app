@@ -183,7 +183,7 @@ extension SelfTest {
         // Gmail answers 400 "Filter already exists" when the same block filter is there (made earlier, e.g. on the other device): that is a block, not a failure
         await reset(); await MainActor.run { store.status = "" }; existsFrom = ["p6@x.example"]; await pick([5]); await store.bulkBlock(wholeCompany: false); existsFrom = []
         let ex = await MainActor.run { (store.inbox.contains { $0.id == "mu6" }, store.status) }
-        let exListed = mcalls.contains { $0.hasPrefix("GET") && $0.contains("/messages") }   // still looks for their old inbox mail to move
+        let exListed = mcalls.contains { $0.hasPrefix("GET") && $0.hasSuffix("/messages ") }   // still looks for their old inbox mail to move
         check("block: a filter Gmail already has counts as blocked, and their old mail is still moved", !ex.0 && ex.1.hasPrefix("Blocked ") && exListed)
 
 
