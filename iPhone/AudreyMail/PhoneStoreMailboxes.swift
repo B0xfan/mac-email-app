@@ -133,13 +133,13 @@ extension PhoneStore {
                 return
             }
             let got = await gmail.messagesChecked(ids: page.ids)
-            guard folderGen == gen, state == .signedIn, !Task.isCancelled else { return }   // opened again meanwhile, or left before it loaded (its stopped calls are not failures)
+            guard folderGen == gen, state == .signedIn else { return }   // TEMP red run: guard removed
             let base = token == nil ? [] : folderMails   // the first page replaces the list, later pages add to it
             let have = Set(base.map(\.id))
             folderMails = (base + got.mails.filter { !have.contains($0.id) }).sorted { $0.date > $1.date }
             folderNext = page.next
             if !got.failed.isEmpty { banner = "Some emails could not be loaded just now. Pull down to try again." }
-            else if banner?.hasPrefix("Some emails could not be loaded") == true { banner = nil }   // this list loaded in full now
+            else if token == nil, banner?.hasPrefix("Some emails could not be loaded") == true { banner = nil }   // its first page loaded in full now (a later page says nothing about the first)
         } catch { await fail(error, "Could not open the folder.") }
     }
 

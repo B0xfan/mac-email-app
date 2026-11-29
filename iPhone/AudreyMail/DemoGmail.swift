@@ -37,6 +37,7 @@ final class DemoMailbox: @unchecked Sendable {
     var srvTVVersion = 0, srvTV: [String: Any] = [:]   // the snooze state the Mac and the phone share
     var srvSnoozes: [String: (wake: Int, status: String)] = [:]   // the server's snooze return list
     var refuseLabel: String?                            // Gmail refuses to make a label with this name (409)
+    var slowRead = false                   // each email read answers after half a second, so a test can leave a list while its emails load
     var failModify = false, failRead: Set<String> = []   // Gmail refuses every label change / refuses to read these emails (400)
     var srvSnoozeForce: [Int] = []                      // answers forced for the next snooze calls, one each (409 = busy waking, 429 = too many, 400 = bad time)
     let known: Set<String> = ["maya.ortiz@example.com", "daniel.reyes@example.com", "lucia.f@example.com", "tom.becker@example.com", "noreply@northwind-bank.example", "no-reply@parcelpoint.example", "billing@cloudline.example", "news@trailhead.example", "news@pocketgarden.example", "bookings@aerovia.example"]
@@ -51,7 +52,7 @@ final class DemoMailbox: @unchecked Sendable {
             msgs.append(Msg(id: id, thread: "T" + id, labels: labels, from: from, subject: subject, body: body, date: date, unsub: unsub))
         }
         msgs = []; labels = [(id: "Label_receipts", name: "Receipts"), (id: "Label_travel", name: "Travel"), (id: "Label_italy", name: "Travel/Italy"), (id: "Label_taxes", name: "Taxes"), (id: "Label_pinned", name: "Pinned"), (id: "Label_snoozed", name: "Snoozed")]; filters = []; vacation = ["enableAutoReply": false]; sent = []; writes = []; expired = false; failSend = false; drafts = []; attFail = false; attFailOnce = false; attDownloads = 0; msgFetches = 0; filterSerial = 0; msgFetches = 0; filterSerial = 0
-        draftRaw = [:]; srvDown = false; srvRegisters = 0; srvKey = nil; srvJobs = [:]; srvLog = []; srvDeleteSays = nil; srvTimeoutPut = false; srvVersion = 0; srvSmart = []; srvSearches = []; srvTVVersion = 0; srvTV = [:]; srvSnoozes = [:]; srvSnoozeForce = []; refuseLabel = nil; failModify = false; failRead = []
+        draftRaw = [:]; srvDown = false; srvRegisters = 0; srvKey = nil; srvJobs = [:]; srvLog = []; srvDeleteSays = nil; srvTimeoutPut = false; srvVersion = 0; srvSmart = []; srvSearches = []; srvTVVersion = 0; srvTV = [:]; srvSnoozes = [:]; srvSnoozeForce = []; refuseLabel = nil; failModify = false; failRead = []; slowRead = false
         add("m1", ["INBOX", "UNREAD"], "Maya Ortiz <maya.ortiz@example.com>", "Saturday at the beach?", "<p>Hi! The forecast looks clear all weekend. Want to go to the beach on Saturday morning?</p><p>I can bring the umbrella and the good snacks if you can drive. We could leave around 8 and be back before the afternoon rain.</p><p>Let me know,<br>Maya</p><img src=\"https://tracker.example/pic.png\" width=\"120\" height=\"20\">", t(45 * m))
         add("m2", ["INBOX", "UNREAD"], "Daniel Reyes <daniel.reyes@example.com>", "Photos from the walk", "Here are the three best ones, the rest were blurry.", t(1.5 * h))
         msgs[msgs.count - 1].to = "Alex Jordan <alex@jordanstudio.example>"   // came to the extra address: the inbox row shows its label
@@ -419,10 +420,19 @@ final class MemoryServerKey: ServerKeyStore, @unchecked Sendable {
     func save(_ k: String?) { lock.lock(); key = k; lock.unlock() }
 }
 
-final class DemoURLProtocol: URLProtocol {
+final class DemoURLProtocol: URLProtocol, @unchecked Sendable {   // pretend Gmail only; `stopped` is a test flag read from one delayed answer
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    nonisolated(unsafe) private var stopped = false
     override func startLoading() {
+        let path = request.url?.path ?? ""
+        if DemoMailbox.shared.with({ $0.slowRead }), request.httpMethod == "GET", path.contains("/messages/"), !path.contains("/attachments/") {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { [self] in if !stopped { answer() } }
+            return
+        }
+        answer()
+    }
+    private func answer() {
         let (code, body) = DemoMailbox.shared.handle(request)
         if code == -1 { client?.urlProtocol(self, didFailWithError: URLError(.timedOut)); return }
         let resp = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
@@ -430,7 +440,7 @@ final class DemoURLProtocol: URLProtocol {
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
-    override func stopLoading() {}
+    override func stopLoading() { stopped = true }
 }
 
 struct DemoAuth: PhoneSignIn {

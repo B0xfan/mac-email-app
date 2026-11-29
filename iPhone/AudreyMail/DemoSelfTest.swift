@@ -438,6 +438,11 @@ enum DemoSelfTest {
         await store.openList(.label("SENT")); await snSwitch.value; let snD = store.folderLoading
         print("INFO sent loading after: left mid-load \(snA), came back \(snB), opened twice \(snC), switched lists \(snD)")
         check("Sent never stays on Loading: leaving mid-load, coming back, opening twice and switching lists all end loaded", !snA && !snB && !snC && !snD)
+        store.banner = nil; box.with { $0.slowRead = true }
+        let lvLeft = Task { await store.openFolder("Label_receipts") }
+        try? await Task.sleep(nanoseconds: 200_000_000); lvLeft.cancel(); await lvLeft.value   // the list is in, its emails are still loading
+        box.with { $0.slowRead = false }
+        check("leaving a folder while its emails load shows no could-not-load warning", store.banner == nil)
         await store.openFolder("Label_receipts")   // the checks below work in this folder
         let travel = store.folders.first { $0.name == "Travel" }!
         let nb = store.folderMails.first { $0.id == "m5" }!
