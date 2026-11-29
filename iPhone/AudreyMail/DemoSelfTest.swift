@@ -438,6 +438,7 @@ enum DemoSelfTest {
         await store.openList(.label("SENT")); await snSwitch.value; let snD = store.folderLoading
         print("INFO sent loading after: left mid-load \(snA), came back \(snB), opened twice \(snC), switched lists \(snD)")
         check("Sent never stays on Loading: leaving mid-load, coming back, opening twice and switching lists all end loaded", !snA && !snB && !snC && !snD)
+        await store.openFolder("Label_receipts")   // the checks below work in this folder
         let travel = store.folders.first { $0.name == "Travel" }!
         let nb = store.folderMails.first { $0.id == "m5" }!
         store.archive(nb); await store.settle()
