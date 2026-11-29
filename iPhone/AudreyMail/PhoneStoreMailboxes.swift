@@ -133,7 +133,7 @@ extension PhoneStore {
                 return
             }
             let got = await gmail.messagesChecked(ids: page.ids)
-            guard folderGen == gen, state == .signedIn else { return }   // TEMP red run: guard removed
+            guard folderGen == gen, state == .signedIn, !Task.isCancelled else { return }   // opened again meanwhile, or left before it loaded (its stopped calls are not failures)
             let base = token == nil ? [] : folderMails   // the first page replaces the list, later pages add to it
             let have = Set(base.map(\.id))
             folderMails = (base + got.mails.filter { !have.contains($0.id) }).sorted { $0.date > $1.date }
