@@ -183,7 +183,8 @@ struct HTMLMessageView: NSViewRepresentable {
         var html = ""
         var blockRemote = true
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let u = action.request.url, ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { HTMLMessageView.openLink(u) }
+            // forms stay inert as before: the browser would get a plain address without what was filled in
+            if action.navigationType != .formSubmitted, let u = action.request.url, ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { HTMLMessageView.openLink(u) }
             return nil
         }
         func load() {
