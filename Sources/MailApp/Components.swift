@@ -150,6 +150,8 @@ struct HTMLMessageView: NSViewRepresentable {
 
     static let rules = #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}}]"#
     nonisolated(unsafe) static var compiled: WKContentRuleList?
+    /// Where a clicked link goes: the default browser. The link test swaps it to record instead.
+    nonisolated(unsafe) static var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -194,7 +196,7 @@ struct HTMLMessageView: NSViewRepresentable {
         }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let u = action.request.url {
-                if ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { NSWorkspace.shared.open(u) }
+                if ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { HTMLMessageView.openLink(u) }
                 decisionHandler(.cancel); return
             }
             if action.targetFrame?.isMainFrame == true, let s = action.request.url?.scheme, s != "about" { decisionHandler(.cancel); return }

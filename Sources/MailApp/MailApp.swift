@@ -103,6 +103,8 @@ struct MailApp: App {
         } else if let i = args.firstIndex(of: "--settingsshots"), i + 1 < args.count {
             let dir = args[i + 1]
             Task { @MainActor in exit(await TimingShots.settingsShots(into: dir) ? 0 : 1) }
+        } else if args.contains("--linktest") {
+            Task { @MainActor in exit(await LinkTest.run() ? 0 : 1) }
         } else if let i = args.firstIndex(of: "--webtest"), i + 1 < args.count {
             let port = args[i + 1]
             Task { @MainActor in exit(await WebTest.run(port: port) ? 0 : 1) }

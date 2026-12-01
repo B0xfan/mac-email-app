@@ -93,6 +93,7 @@ jobs:
         run: |
           rc=0
           .build/debug/MailApp --tiptest || rc=1
+          .build/debug/MailApp --linktest || rc=1
           .build/debug/MailApp --helpshots help-shots || rc=1
           .build/debug/MailApp --listtest list-shots || rc=1
           exit $rc
