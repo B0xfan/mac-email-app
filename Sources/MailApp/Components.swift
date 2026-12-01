@@ -159,8 +159,9 @@ struct HTMLMessageView: NSViewRepresentable {
         let cfg = WKWebViewConfiguration()
         cfg.defaultWebpagePreferences.allowsContentJavaScript = false
         cfg.websiteDataStore = .nonPersistent()
-        let wv = WKWebView(frame: .zero, configuration: cfg)
+        let wv = MessageWebView(frame: .zero, configuration: cfg)
         wv.navigationDelegate = context.coordinator
+        wv.uiDelegate = context.coordinator   // links open in a new window (the page's base target): that window is the browser
         wv.setValue(false, forKey: "drawsBackground")
         context.coordinator.view = wv
         context.coordinator.blockRemote = blockRemote
@@ -177,10 +178,14 @@ struct HTMLMessageView: NSViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         weak var view: WKWebView?
         var html = ""
         var blockRemote = true
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let u = action.request.url, ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { HTMLMessageView.openLink(u) }
+            return nil
+        }
         func load() {
             guard let v = view else { return }
             let go = { [self] in v.loadHTMLString(html, baseURL: nil) }
@@ -194,7 +199,7 @@ struct HTMLMessageView: NSViewRepresentable {
                 }
             }
         }
-        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let u = action.request.url {
                 if ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { HTMLMessageView.openLink(u) }
                 decisionHandler(.cancel); return
@@ -202,6 +207,21 @@ struct HTMLMessageView: NSViewRepresentable {
             if action.targetFrame?.isMainFrame == true, let s = action.request.url?.scheme, s != "about" { decisionHandler(.cancel); return }
             decisionHandler(.allow)
         }
+    }
+}
+
+/// The email view's right-click menu: "Open Link" would load the page inside the email, so it is hidden and the
+/// new-window item, which the coordinator sends to the browser, takes its name.
+final class MessageWebView: WKWebView {
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        Self.linkItemsToBrowser(menu)
+    }
+    static func linkItemsToBrowser(_ menu: NSMenu) {
+        func item(_ id: String) -> NSMenuItem? { menu.items.first { $0.identifier?.rawValue == id } }
+        guard let open = item("WKMenuItemIdentifierOpenLink"), let newWindow = item("WKMenuItemIdentifierOpenLinkInNewWindow") else { return }
+        newWindow.title = open.title
+        open.isHidden = true
     }
 }
 
@@ -272,7 +292,7 @@ struct EditorView: NSViewRepresentable {
     func updateNSView(_ nsView: WKWebView, context: Context) {}
     func makeCoordinator() -> Coord { Coord() }
     final class Coord: NSObject, WKNavigationDelegate {
-        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated { decisionHandler(.cancel) } else { decisionHandler(.allow) }
         }
     }

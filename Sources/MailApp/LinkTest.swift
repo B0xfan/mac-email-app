@@ -24,6 +24,13 @@ enum LinkTest {
         check("link click: opens in the default browser (got \(seen.urls))", seen.urls == ["https://example.invalid/click"])
         let t = try? await web.evaluateJavaScript("document.getElementById('t') ? 'stayed' : 'left'") as? String
         check("link click: the email stays on screen", t == "stayed")
+        let menu = NSMenu()
+        for (t, id) in [("Open Link", "WKMenuItemIdentifierOpenLink"), ("Open Link in New Window", "WKMenuItemIdentifierOpenLinkInNewWindow"), ("Copy Link", "WKMenuItemIdentifierCopyLink")] {
+            let i = NSMenuItem(title: t, action: nil, keyEquivalent: ""); i.identifier = .init(id); menu.addItem(i)
+        }
+        MessageWebView.linkItemsToBrowser(menu)
+        check("link menu: one visible Open Link, the one that goes to the browser",
+              menu.items.filter { !$0.isHidden }.map(\.title) == ["Open Link", "Copy Link"] && menu.items[1].title == "Open Link" && menu.items[0].isHidden)
         return ok
     }
 }

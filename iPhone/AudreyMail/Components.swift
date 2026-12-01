@@ -260,7 +260,7 @@ struct MailWebView: UIViewRepresentable {
             (webView as? FitWebView)?.didFit()
             webView.evaluateJavaScript(MailWebView.fitScript, completionHandler: nil)
         }
-        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let u = action.request.url {
                 if ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
                 decisionHandler(.cancel); return
