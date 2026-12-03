@@ -133,6 +133,8 @@ struct MailWebView: UIViewRepresentable {
     nonisolated(unsafe) static var trace: [String] = []   // each size change: old height, new height, view width and frame height, seconds since the count was reset
     nonisolated(unsafe) static var traceStart = Date()
     #endif
+    /// Where a tapped link goes: Safari (or the phone's default browser). The link check swaps it to record instead.
+    @MainActor static var openLink: @MainActor (URL) -> Void = { UIApplication.shared.open($0) }
 
     /// This view is exactly as tall as the email, so an email sized by the height of the screen (100vh) would grow the view, which grows the email, without end: it flashes.
     /// Those sizes become fixed ones. Only a size inside CSS matches: before it comes a space, colon, bracket or comma and after it a CSS separator, which a picture's base64 text never has.
@@ -262,7 +264,7 @@ struct MailWebView: UIViewRepresentable {
         }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let u = action.request.url {
-                if ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
+                if ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") { MailWebView.openLink(u) }
                 decisionHandler(.cancel); return
             }
             if action.targetFrame?.isMainFrame == true, let s = action.request.url?.scheme, s != "about" { decisionHandler(.cancel); return }

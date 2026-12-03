@@ -182,8 +182,39 @@ enum DemoSelfTest {
         } else { check("the read flash check finds its new sender (New senders)", false) }
     }
 
+    /// John's bug, 2026-12-03: tapping a link in an email did nothing. Every email page sends its links to a new window, which must be the browser.
+    private static func linkChecks() async {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { check("the link check has a screen to run on", false); return }
+        final class Seen { var urls: [String] = [] }
+        let seen = Seen()
+        let keep = MailWebView.openLink
+        MailWebView.openLink = { seen.urls.append($0.absoluteString) }   // recorded, nothing opens
+        defer { MailWebView.openLink = keep }
+        let w = UIWindow(windowScene: scene)
+        w.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        w.rootViewController = UIHostingController(rootView: MailWebView(html: "<p id=t>hello</p><a id=l href=\"https://example.invalid/click\">link</a><form id=f action=\"https://example.invalid/form\"><input name=q value=x></form>", allowRemote: false, plain: false, height: .constant(400)))
+        w.isHidden = false
+        defer { w.isHidden = true }
+        func find(_ v: UIView) -> WKWebView? { v as? WKWebView ?? v.subviews.lazy.compactMap(find).first }
+        func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        await wait(0.5)
+        guard let web = find(w) else { check("the link check finds the email view", false); return }
+        func run(_ js: String) async -> String? { await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in web.evaluateJavaScript(js) { v, _ in c.resume(returning: v.map { "\($0)" }) } } }   // as text: a JS value cannot cross threads
+        for _ in 0..<40 { if await run("document.getElementById('t') ? 1 : 0") == "1" { break }; await wait(0.25) }
+        _ = await run("document.getElementById('l').click(); 1")
+        await wait(1.5)
+        check("a tapped link in an email opens in the browser (got \(seen.urls))", seen.urls == ["https://example.invalid/click"])
+        let linkStayed = await run("document.getElementById('t') ? 'stayed' : 'left'")
+        check("a tapped link leaves the email on screen", linkStayed == "stayed")
+        seen.urls = []
+        _ = await run("document.getElementById('f').submit(); 1")
+        await wait(1.5)
+        check("a form in an email stays inert (nothing opens)", seen.urls.isEmpty)
+    }
+
     static func run() async {
         setvbuf(stdout, nil, _IONBF, 0)   // lines reach the log even if the app stops suddenly
+        await linkChecks()
         await readFlashChecks()
         DemoMailbox.shared.with { $0.srvRegisters = 0; $0.srvKey = nil; $0.srvLog = [] }   // that check's store signed up with the pretend server; the checks below expect a clean one
         let box = DemoMailbox.shared
