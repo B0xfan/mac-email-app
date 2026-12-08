@@ -200,9 +200,9 @@ extension SelfTest {
         await pickIDs(["mu1", "own1", "nr1"]); await store.bulkBlock(wholeCompany: false)
         let sb = await MainActor.run { store.status }
         check("block safety: a group block leaves out John's own address and 'No reply yet' rows", filterCalls().count == 1 && filterCalls()[0].contains("p1@x.example") && !mcalls.contains { $0.contains("john@mine.example") } && sb.contains("2 left alone"))
-        let bad = ["x <a@b.com OR @gmail.com>", "mailer-daemon", "a@b.com, c@d.com", "a@b@c.com", "@gmail.com"].map { Address(name: "", email: $0) }
-        let refusals = await MainActor.run { bad.map { store.blockRefusal($0, wholeCompany: false) != nil } + [store.blockRefusal(Address(name: "", email: "p@x.example"), wholeCompany: false) == nil] }
-        check("block safety: anything that is not one clean address is refused", refusals == [true, true, true, true, true, true])
+        let bad = ["x <a@b.com OR @gmail.com>", "mailer-daemon", "a@b.com, c@d.com", "a@b@c.com", "@gmail.com", "{a@b.com b@c.com}"].map { Address(name: "", email: $0) }
+        let refusals = await MainActor.run { bad.map { store.blockRefusal($0, wholeCompany: false) != nil } + ["p@x.example", "wine=vinelloeu@bf.hubspot-inbox.com"].map { store.blockRefusal(Address(name: "", email: $0), wholeCompany: false) == nil } }
+        check("block safety: anything that is not one clean address is refused, and an address with = is allowed", refusals == [true, true, true, true, true, true, true, true])
         await MainActor.run { store.accountEmail = "jo.hn@gmail.com" }
         let gv = await MainActor.run { (store.blockRefusal(Address(name: "", email: "john+z@gmail.com"), wholeCompany: false) != nil, store.blockRefusal(Address(name: "", email: "joh.n@googlemail.com"), wholeCompany: false) != nil, store.blockRefusal(Address(name: "", email: "other@gmail.com"), wholeCompany: false) == nil) }
         await MainActor.run { store.accountEmail = "" }

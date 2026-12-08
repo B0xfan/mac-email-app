@@ -7,8 +7,9 @@ public enum BlockRules {
         let mine = myAddresses.filter { !$0.isEmpty }
         if accountEmail.isEmpty { return "Your own address is not known yet, so nothing was blocked." }   // cannot tell what is John's
         let email = a.email.lowercased()
-        // exactly one clean address: a filter built from anything else (a list, "OR", no @) could match far more than one sender
-        if email.range(of: "^[a-z0-9._%+'\\-]+@[a-z0-9.\\-]+$", options: .regularExpression) == nil { return "That sender's address is not one clean address, so it was not blocked." }
+        // exactly one clean address: a filter built from anything else (a list, "OR", no @) could match far more than one sender.
+        // The name part allows the plain address symbols (= in bounce addresses like wine=shop@bf.hubspot-inbox.com), never { } | or quotes, which group in a Gmail search.
+        if email.range(of: "^[a-z0-9._%+'=!#$&/?^`~\\-]+@[a-z0-9.\\-]+$", options: .regularExpression) == nil { return "That sender's address is not one clean address, so it was not blocked." }
         func canon(_ e: String) -> String {   // gmail ignores dots and +tags
             let p = e.split(separator: "@", maxSplits: 1).map(String.init)
             guard p.count == 2, p[1] == "gmail.com" || p[1] == "googlemail.com" else { return e }

@@ -137,7 +137,7 @@ struct ListPane: View {
                             MessageRow(mail: m, toTag: store.rowTag(m), selected: store.selectedID == m.id, picked: store.picked.contains(m.id),
                                        onSnooze: acts && !m.labels.contains("SPAM") ? { store.picker = .snooze([m.id]) } : nil,   // a woken spam email would stay in Spam
                                        onBack: toInbox ? { Task { await store.moveToInbox(m) } } : nil,
-                                       onArchive: acts && m.inInbox ? { Task { await store.archive(m) } } : nil,
+                                       onArchive: acts && m.inInbox ? { _ = Task { await store.archive(m) } } : nil,
                                        swipeRight: store.swipeFor(settings.swipeRight), swipeLeft: store.swipeFor(settings.swipeLeft), onSwipe: { a in Task { await store.swipe(m, a) } }) { let f = NSEvent.modifierFlags; Task { await store.rowClicked(m, command: f.contains(.command), shift: f.contains(.shift)) } }
                                 .contextMenu {
                                     basicsMenu(store, m)
