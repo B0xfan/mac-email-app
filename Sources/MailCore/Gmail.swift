@@ -208,7 +208,7 @@ public final class GmailClient: @unchecked Sendable {
     public func send(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil,
                       contentType: String = "application/json", retry: Int = 0) async throws -> Data {
         var c = URLComponents(string: Self.base + path)!
-        if !query.isEmpty { c.queryItems = query }
+        if !query.isEmpty { c.queryItems = query; c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B") }   // Google reads a bare + as a space
         var req = URLRequest(url: c.url!)
         req.httpMethod = method
         req.timeoutInterval = 30
