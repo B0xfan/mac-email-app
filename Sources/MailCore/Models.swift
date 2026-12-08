@@ -3,7 +3,7 @@ import Foundation
 public struct Address: Hashable, Codable, Sendable {
     /// Every address written anywhere in a header (also inside quoted names and comments), lower case. For safety checks, where more is better.
     public static func allEmails(in raw: String) -> [String] {
-        guard let re = try? NSRegularExpression(pattern: "[A-Za-z0-9._%+'\\-]+@[A-Za-z0-9.\\-]+") else { return [] }
+        guard let re = try? NSRegularExpression(pattern: "[A-Za-z0-9._%+'=\\-]+@[A-Za-z0-9.\\-]+") else { return [] }
         let ns = raw as NSString
         return re.matches(in: raw, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range).lowercased() }
     }
