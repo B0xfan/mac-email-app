@@ -11,12 +11,14 @@ extension SelfTest {
         var ok = true
         func check(_ name: String, _ cond: Bool) { print((cond ? "PASS " : "FAIL ") + name); if !cond { ok = false } }
         nonisolated(unsafe) var mcalls: [String] = []
+        nonisolated(unsafe) var mqueries: [String] = []   // as sent, still encoded: Google reads a bare + as a space
         nonisolated(unsafe) var failIDs: [String] = [], failFrom: [String] = []   // the pretend Gmail refuses these (an archive of the id, a filter on the address)
         nonisolated(unsafe) var existsFrom: [String] = []   // the pretend Gmail already has the same block filter for these
         StubProtocol.handler = { req in
             let u = req.url!.absoluteString, b = String(data: req.httpBody ?? Data(), encoding: .utf8) ?? ""
             if u.contains("oauth2") || u.contains("token") && !u.contains("gmail") { return (200, #"{"access_token":"AT","expires_in":3600}"#) }
             mcalls.append("\(req.httpMethod ?? "") \(req.url!.path) \(b)")
+            if let q = URLComponents(url: req.url!, resolvingAgainstBaseURL: false)?.percentEncodedQuery { mqueries.append(q) }
             let name = ((try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? [String: Any])?["name"] as? String) ?? ""
             if u.hasSuffix("/labels") && req.httpMethod == "POST" { return (200, "{\"id\":\"L_\(name)\",\"name\":\"\(name)\"}") }
             if u.hasSuffix("/labels") && req.httpMethod == "GET" { return (200, #"{"labels":[{"id":"L_Blocked","name":"Blocked"},{"id":"L_Snoozed","name":"Snoozed"}]}"#) }
@@ -214,6 +216,9 @@ extension SelfTest {
         mcalls = []
         let single1 = await store.block(own.from, wholeCompany: false), single2 = await store.block(Address(name: "", email: "boss@mine.example"), wholeCompany: true)
         check("block safety: blocking one email gets the same guard (own address, own company)", !single1 && !single2 && filterCalls().isEmpty)
+        mqueries = []
+        _ = await store.block(Address(name: "", email: "news+deals@shop.example"), wholeCompany: false)
+        check("block: an address with + reaches Gmail's search as +, not as a space", mqueries.contains { $0.contains("news%2Bdeals") } && !mqueries.contains { $0.contains("news+deals") })
 
         // 2. never block a whole free-mail service
         await reset()
