@@ -15,7 +15,10 @@ def triggers_ok(text):
     if len(tops) != 1:   # none, or a second `on` that a YAML reader might take instead
         return False
     for i in tops:
-        inline = TOP_ON.match(lines[i]).group(2).split("#")[0].strip()
+        raw = TOP_ON.match(lines[i]).group(2)
+        if re.search(r"[>|&*!'\"<]", raw):   # anchors, aliases, tags, merges, quotes, block text: refuse, never guess
+            return False
+        inline = raw.split("#")[0].strip()
         if inline:   # on: x / on: [x, y] / on: {x: {}}, all on this one line
             opened = inline[0] in "[{"
             if inline[0] in ">|&*!'\"" or (opened and inline[-1] != {"[": "]", "{": "}"}[inline[0]]):

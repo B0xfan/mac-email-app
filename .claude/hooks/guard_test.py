@@ -40,6 +40,8 @@ cases = [
  ("Write", {"file_path": W, "content": "on: >\n  push\n"}, 2),
  ("Write", {"file_path": W, "content": "on:\n  workflow_dispatch:\non:\n  push:\n"}, 2),
  ("Write", {"file_path": W, "content": "on: []\n"}, 2),
+ ("Write", {"file_path": W, "content": "x: &t {push: {}}\non: [workflow_dispatch, *t]\n"}, 2),
+ ("Write", {"file_path": W, "content": "on: {workflow_dispatch: {}, <<: {push: {}}}\n"}, 2),
  ("Edit", {"file_path": os.path.join(HERE, "../../.github/workflows/build.yml"), "old_string": "not in the file", "new_string": "on: push"}, 2),
  ("Edit", {"file_path": os.path.join(HERE, "../../.github/workflows/build.yml"), "old_string": "default: false", "new_string": "default: true"}, 0),
  ("Edit", {"file_path": os.path.join(HERE, "../../.github/workflows/build.yml"), "old_string": "  workflow_dispatch:\n", "new_string": "  workflow_dispatch:\n  push:\n"}, 2),
