@@ -11,13 +11,17 @@ MANUAL = {"workflow_dispatch", "workflow_call"}
 def triggers_ok(text):
     """Allow-list: a workflow's top-level `on` may name only manual triggers. Anything unclear is refused."""
     lines = text.splitlines()
-    for i, line in enumerate(lines):
-        m = TOP_ON.match(line)
-        if not m:
-            continue
-        inline = m.group(2).split("#")[0].strip()
-        if inline:   # on: x / on: [x, y] / on: {x: {}}
-            return set(re.findall(r"[\w-]+", inline)) <= MANUAL
+    tops = [i for i, line in enumerate(lines) if TOP_ON.match(line)]
+    if len(tops) != 1:   # none, or a second `on` that a YAML reader might take instead
+        return False
+    for i in tops:
+        inline = TOP_ON.match(lines[i]).group(2).split("#")[0].strip()
+        if inline:   # on: x / on: [x, y] / on: {x: {}}, all on this one line
+            opened = inline[0] in "[{"
+            if inline[0] in ">|&*!'\"" or (opened and inline[-1] != {"[": "]", "{": "}"}[inline[0]]):
+                return False
+            words = set(re.findall(r"[\w-]+", inline))
+            return bool(words) and words <= MANUAL
         keys, child = [], None
         for l in lines[i + 1:]:
             if not l.strip() or l.lstrip().startswith("#"):
@@ -41,6 +45,8 @@ def after_edit(tool, inp):
         text = ""
     for e in inp.get("edits") or [inp]:
         old, new = e.get("old_string", ""), e.get("new_string", "")
+        if old not in text:
+            return ""   # cannot replay the edit exactly: an empty file has no `on`, so it is refused
         text = text.replace(old, new) if e.get("replace_all") else text.replace(old, new, 1)
     return text
 
