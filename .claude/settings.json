@@ -1,8 +1,14 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(~/Library/Application Support/Audrey Mail/update-signing.key)",
+      "Edit(~/Library/Application Support/Audrey Mail/update-signing.key)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Read|Edit|MultiEdit|Write",
+        "matcher": ".*",
         "hooks": [{ "type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\"", "timeout": 10 }]
       }
     ]

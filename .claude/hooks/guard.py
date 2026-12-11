@@ -1,24 +1,33 @@
 """Blocks the three Audrey Mail mistakes that cost the most (see README): a build on John's Mac without his yes,
 a GitHub build that starts by itself (free minutes), and touching the update signing key.
-A local build John said yes to is run with JOHN_OK=1 in front of the command."""
+A local build John said yes to is run with JOHN_OK=1 at the start of that command.
+shortcut: catches Claude's honest mistakes, not a determined bypass (e.g. a path built from variables); the key itself stays outside the repo."""
 import json, re, sys
 
 LOCAL_BUILD = re.compile(r"scripts/(build\.sh|safe|install-iphone\.sh)\b|\bswift\s+(build|run|test)\b|\bxcodebuild\b")
-AUTO_TRIGGER = re.compile(r"^\s*-?\s*(push|pull_request|pull_request_target|schedule)\s*:", re.M)
+# a trigger as its own key (push:) or inline after on: (on: push / on: [push, workflow_dispatch])
+AUTO_TRIGGER = re.compile(r"^\s*-?\s*(push|pull_request|pull_request_target|schedule|workflow_run)\s*:"
+                          r"|^\s*['\"]?on['\"]?\s*:\s*\[?[^\n#]*\b(push|pull_request|schedule|workflow_run)\b", re.M)
+SHELL_SPLIT = re.compile(r";|&&|\|\||\||\n|\$\(|`")
+SHELL_WRITE = re.compile(r">\s*['\"]?\S*\.github/workflows|(\btee\b|\bsed\s+-i|\bperl\s+-\w*i|\bcp\b|\bmv\b|\bln\b)[^;|&\n]*\.github/workflows")
 
 def problem(tool, inp):
-    target = inp.get("command", "") if tool == "Bash" else inp.get("file_path", "")
-    if "update-signing.key" in target:
+    paths = inp.get("command", "") if tool == "Bash" else " ".join(str(inp.get(k, "")) for k in ("file_path", "path", "pattern", "notebook_path"))
+    if "update-signing" in paths:
         return "Hands off the update signing key: if it leaks or is lost, installed copies cannot be updated. Only release.sh reads it."
     if tool == "Bash":
-        cmd = inp.get("command", "")
-        # git/gh commands only mention scripts (commit messages), they never run them
-        if LOCAL_BUILD.search(cmd) and "JOHN_OK=1" not in cmd and not re.match(r"\s*(git|gh)\s", cmd):
-            return "Builds run on GitHub (scripts/cloud-build.sh). A build on John's Mac needs his yes for this job; then put JOHN_OK=1 in front of the command."
+        cmd = inp["command"] if "command" in inp else ""
+        for part in SHELL_SPLIT.split(cmd):
+            part = part.strip()
+            # a git/gh call only mentions scripts (commit messages); JOHN_OK=1 counts only on the build's own part
+            if LOCAL_BUILD.search(part) and not part.startswith("JOHN_OK=1 ") and not re.match(r"(git|gh)\s", part):
+                return "Builds run on GitHub (scripts/cloud-build.sh). A build on John's Mac needs his yes for this job; then start that command with JOHN_OK=1."
+        if SHELL_WRITE.search(cmd):
+            return "Change the GitHub build file with the edit tools, so the guard can check it for automatic triggers."
     if tool in ("Edit", "MultiEdit", "Write") and ".github/workflows/" in inp.get("file_path", ""):
         new = inp.get("content", "") + inp.get("new_string", "") + "".join(e.get("new_string", "") for e in inp.get("edits", []))
         if AUTO_TRIGGER.search(new):
-            return "GitHub builds start by hand only: auto-commit pushes every ~10 minutes and free build minutes are scarce. No push, pull_request or schedule trigger."
+            return "GitHub builds start by hand only: auto-commit pushes every ~10 minutes and free build minutes are scarce. Only workflow_dispatch."
     return None
 
 def main():
