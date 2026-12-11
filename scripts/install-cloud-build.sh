@@ -17,6 +17,8 @@ scripts/sync-manual.sh --check "$APP/Contents/Resources/mail-manual.md" || [ $? 
 scripts/sign.sh "$APP"
 codesign --verify --verbose=2 "$APP"
 echo "Signed $APP (cloud run $RUN)"
+SHA=$(gh run view "$RUN" --json headSha -q .headSha 2>/dev/null || true)
+[ -n "$SHA" ] && { scripts/whats-new.sh "$SHA" || true; }   # the note is a nicety; never stop an install over it, never list the wrong build
 if pgrep -x MailApp >/dev/null; then echo "Mail is running: NOT installed. The signed app is ready at $PWD/$APP; install when Mail is closed."; exit 0; fi
 rm -rf "$DEST"
 ditto "$APP" "$DEST"
