@@ -8,11 +8,12 @@ LOCAL_BUILD = re.compile(r"scripts/(build\.sh|safe|install-iphone\.sh)\b|\bswift
 # a trigger as its own key (push:) or inline after on: (on: push / on: [push, workflow_dispatch])
 AUTO_TRIGGER = re.compile(r"^\s*-?\s*(push|pull_request|pull_request_target|schedule|workflow_run)\s*:"
                           r"|^\s*['\"]?on['\"]?\s*:\s*\[?[^\n#]*\b(push|pull_request|schedule|workflow_run)\b", re.M)
-SHELL_SPLIT = re.compile(r";|&&|\|\||\||\n|\$\(|`")
+SHELL_SPLIT = re.compile(r"[;&|\n`(){}]")
 SHELL_WRITE = re.compile(r">\s*['\"]?\S*\.github/workflows|(\btee\b|\bsed\s+-i|\bperl\s+-\w*i|\bcp\b|\bmv\b|\bln\b)[^;|&\n]*\.github/workflows")
 
 def problem(tool, inp):
-    paths = inp.get("command", "") if tool == "Bash" else " ".join(str(inp.get(k, "")) for k in ("file_path", "path", "pattern", "notebook_path"))
+    # every field except the text being written, so README edits that name the key stay allowed
+    paths = " ".join(str(v) for k, v in inp.items() if k not in ("content", "old_string", "new_string", "edits", "new_source"))
     if "update-signing" in paths:
         return "Hands off the update signing key: if it leaks or is lost, installed copies cannot be updated. Only release.sh reads it."
     if tool == "Bash":
