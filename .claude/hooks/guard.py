@@ -5,9 +5,45 @@ shortcut: catches Claude's honest mistakes, not a determined bypass (e.g. a path
 import json, re, sys
 
 LOCAL_BUILD = re.compile(r"scripts/(build\.sh|safe|install-iphone\.sh)\b|\bswift\s+(build|run|test)\b|\bxcodebuild\b")
-# a trigger as its own key (push:) or inline after on: (on: push / on: [push, workflow_dispatch])
-AUTO_TRIGGER = re.compile(r"^\s*-?\s*(push|pull_request|pull_request_target|schedule|workflow_run)\s*:"
-                          r"|^\s*['\"]?on['\"]?\s*:\s*\[?[^\n#]*\b(push|pull_request|schedule|workflow_run)\b", re.M)
+TOP_ON = re.compile(r"""^['"]?(on|true)['"]?\s*:(.*)$""")   # YAML 1.1 reads a bare on as true
+MANUAL = {"workflow_dispatch", "workflow_call"}
+
+def triggers_ok(text):
+    """Allow-list: a workflow's top-level `on` may name only manual triggers. Anything unclear is refused."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        m = TOP_ON.match(line)
+        if not m:
+            continue
+        inline = m.group(2).split("#")[0].strip()
+        if inline:   # on: x / on: [x, y] / on: {x: {}}
+            return set(re.findall(r"[\w-]+", inline)) <= MANUAL
+        keys, child = [], None
+        for l in lines[i + 1:]:
+            if not l.strip() or l.lstrip().startswith("#"):
+                continue
+            ind = len(l) - len(l.lstrip())
+            if ind == 0:
+                break
+            child = child or ind
+            if ind == child:
+                keys.append(l.strip())
+        return bool(keys) and all(re.fullmatch(r"(workflow_dispatch|workflow_call)\s*:.*", k) for k in keys)
+    return False
+
+def after_edit(tool, inp):
+    """The workflow file as it would be after this Write/Edit/MultiEdit."""
+    if tool == "Write":
+        return inp.get("content", "")
+    try:
+        text = open(inp["file_path"]).read()
+    except OSError:
+        text = ""
+    for e in inp.get("edits") or [inp]:
+        old, new = e.get("old_string", ""), e.get("new_string", "")
+        text = text.replace(old, new) if e.get("replace_all") else text.replace(old, new, 1)
+    return text
+
 SHELL_SPLIT = re.compile(r"[;&|\n`(){}]")
 SHELL_WRITE = re.compile(r">\s*['\"]?\S*\.github/workflows|(\btee\b|\bsed\s+-i|\bperl\s+-\w*i|\bcp\b|\bmv\b|\bln\b)[^;|&\n]*\.github/workflows")
 
@@ -25,13 +61,18 @@ def problem(tool, inp):
                 return "Builds run on GitHub (scripts/cloud-build.sh). A build on John's Mac needs his yes for this job; then start that command with JOHN_OK=1."
         if SHELL_WRITE.search(cmd):
             return "Change the GitHub build file with the edit tools, so the guard can check it for automatic triggers."
-    if tool in ("Edit", "MultiEdit", "Write") and ".github/workflows/" in inp.get("file_path", ""):
-        new = inp.get("content", "") + inp.get("new_string", "") + "".join(e.get("new_string", "") for e in inp.get("edits", []))
-        if AUTO_TRIGGER.search(new):
+    path = inp.get("file_path", "")
+    if tool in ("Edit", "MultiEdit", "Write") and ".github/workflows/" in path and path.endswith((".yml", ".yaml")):
+        if not triggers_ok(after_edit(tool, inp)):
             return "GitHub builds start by hand only: auto-commit pushes every ~10 minutes and free build minutes are scarce. Only workflow_dispatch."
     return None
 
 def main():
+    if sys.argv[1:2] == ["--check-workflows"]:   # used by auto-commit.sh; an unreadable file stops it too
+        bad = [f for f in sys.argv[2:] if not triggers_ok(open(f).read())]
+        for f in bad:
+            print(f"{f}: may only start by hand (workflow_dispatch)", file=sys.stderr)
+        sys.exit(1 if bad else 0)
     data = json.load(sys.stdin)
     why = problem(data.get("tool_name", ""), data.get("tool_input", {}))
     if why:
