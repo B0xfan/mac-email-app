@@ -36,7 +36,8 @@ struct ReadingContent: View {
     /// Plain-text emails: web addresses in the text become clickable links (they open in the default browser).
     nonisolated static func linked(_ s: String) -> AttributedString {
         var a = AttributedString(s)
-        guard let det = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return a }
+        // shortcut: no links in huge bodies (this runs on every redraw); cache per email if long plain texts ever lag
+        guard s.utf16.count < 200_000, let det = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return a }
         for m in det.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
             guard let url = m.url, let r = Range(m.range, in: s), let ar = Range(r, in: a) else { continue }
             a[ar].link = url

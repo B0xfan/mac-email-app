@@ -159,7 +159,9 @@ struct ListPane: View {
         .background(Theme.bg)
         .focusable().focusEffectDisabled()
         .focused($focused)
-        .onAppear { focused = true }   // the one-key shortcuts (C for a new email) work right after Mail opens, before any click
+        .onAppear {   // the one-key shortcuts (C for a new email) work right after Mail opens, before any click
+            DispatchQueue.main.async { if !(NSApp.keyWindow?.firstResponder is NSText) { focused = true } }   // next turn: the window is ready; never take focus from a text box being typed in
+        }
         .onKeyPress(phases: .down) { p in
             if store.compose == nil, p.modifiers.isDisjoint(with: [.command, .control, .option, .shift]) {   // arrow keys also carry the number pad flag; these work with the one-key shortcuts off
                 switch p.key {
