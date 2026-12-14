@@ -33,6 +33,16 @@ struct ReadingContent: View {
         if let h = cleanHTML, !h.isEmpty { return .html }
         return m.html == nil && m.text == nil && !SnapshotMode.on ? .loading : .text
     }
+    /// Plain-text emails: web addresses in the text become clickable links (they open in the default browser).
+    nonisolated static func linked(_ s: String) -> AttributedString {
+        var a = AttributedString(s)
+        guard let det = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return a }
+        for m in det.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
+            guard let url = m.url, let r = Range(m.range, in: s), let ar = Range(r, in: a) else { continue }
+            a[ar].link = url
+        }
+        return a
+    }
     var body: some View {
         let (cleanHTML, report) = HTMLSafety.process(mail.html, blockTrackers: store.settings.blockTrackers, cacheID: mail.id)
         let sender = mail.from.email.lowercased()
@@ -138,7 +148,7 @@ struct ReadingContent: View {
                 Spacer(minLength: 0)
             } else {
                 MaybeScroll {
-                    Text(mail.text ?? mail.snippet).font(Theme.body).lineSpacing(4).textSelection(.enabled)
+                    Text(Self.linked(mail.text ?? mail.snippet)).font(Theme.body).lineSpacing(4).textSelection(.enabled)
                         .frame(maxWidth: 620, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

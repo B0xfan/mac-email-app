@@ -69,6 +69,7 @@ struct ListDivider: View {
 struct ListPane: View {
     var store: MailStore
     @ObservedObject var settings = AppSettings.shared
+    @FocusState private var focused: Bool
     var body: some View {
         ScrollViewReader { proxy in
         MaybeScroll {
@@ -157,6 +158,8 @@ struct ListPane: View {
         }
         .background(Theme.bg)
         .focusable().focusEffectDisabled()
+        .focused($focused)
+        .onAppear { focused = true }   // the one-key shortcuts (C for a new email) work right after Mail opens, before any click
         .onKeyPress(phases: .down) { p in
             if store.compose == nil, p.modifiers.isDisjoint(with: [.command, .control, .option, .shift]) {   // arrow keys also carry the number pad flag; these work with the one-key shortcuts off
                 switch p.key {
