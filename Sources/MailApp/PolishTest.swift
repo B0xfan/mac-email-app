@@ -11,8 +11,6 @@ enum PolishTest {
     static func run(into dir: String) async -> Bool {
         var ok = true
         func check(_ n: String, _ c: Bool) { print((c ? "PASS " : "FAIL ") + n); if !c { ok = false } }
-        let plainLinks = ReadingContent.linked("Confirm here:\nhttps://mail.google.com/mail/vf-abc?x=1 thanks").runs.compactMap(\.link)
-        check("plain-text email: a web address becomes a clickable link", plainLinks == [URL(string: "https://mail.google.com/mail/vf-abc?x=1")!])
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
         SnapshotMode.on = false

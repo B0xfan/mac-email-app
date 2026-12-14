@@ -12,6 +12,8 @@ enum LinkTest {
         _ = NSApplication.shared
         var ok = true
         func check(_ n: String, _ c: Bool) { print((c ? "PASS " : "FAIL ") + n); if !c { ok = false } }
+        let plainLinks = ReadingContent.linked("Confirm here:\nhttps://mail.google.com/mail/vf-abc?x=1 thanks").runs.compactMap(\.link)
+        check("plain-text email: a web address becomes a clickable link", plainLinks == [URL(string: "https://mail.google.com/mail/vf-abc?x=1")!])
         let seen = Seen()
         HTMLMessageView.openLink = { seen.urls.append($0.absoluteString) }
         let (w, h) = WebTest.host(HTMLMessageView(html: "<p id=t>hello</p><a id=l href=\"https://example.invalid/click\">link</a>", blockRemote: true))
