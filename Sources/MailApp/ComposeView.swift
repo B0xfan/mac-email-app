@@ -127,7 +127,7 @@ struct ComposeView: View {
                     if !draft.v.quoteHTML.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(draft.v.quoteHeader).font(Theme.small)
-                            Text(draft.v.quotePlain).font(Theme.small).textSelection(.enabled)   // the whole email, so it can be read while replying (the page scrolls)
+                            Text(draft.v.quotePlain.prefix(30_000)).font(Theme.small).textSelection(.enabled)   // the whole email, so it can be read while replying (the page scrolls)
                         }
                         .foregroundStyle(Theme.sub).padding(.leading, 12)
                         .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 3) }

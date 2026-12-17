@@ -11,15 +11,16 @@ extension MailStore {
     func open(_ m: Mail) async {
         if mailbox == .drafts, let did = draftMap[m.id] {
             if compose != nil, compose?.draftID == did { selectedID = m.id; return }   // already the open one: keep what is typed
+            let ticket = leaveCount   // every other way of opening something goes through saveOpenComposeFirst, which counts up
             guard let full = try? await gmail.message(id: m.id, full: true) else { return }   // load first: a failed load must not leave a draft the open email does not know about
             var files: [DraftAttachment] = []   // the draft's files come along: saving it again replaces the Gmail draft, so a missing file would be lost
             for a in full.attachments {
-                guard let data = try? await gmail.attachment(messageID: m.id, attachmentID: a.attachmentID), !data.isEmpty else {
+                guard let data = try? await gmail.attachment(messageID: m.id, attachmentID: a.attachmentID), !data.isEmpty || a.size == 0 else {
                     error = "Could not download the attachments of this draft. Check the connection and try again."; return
                 }
                 files.append(DraftAttachment(name: a.name, data: data, mime: UTType(filenameExtension: (a.name as NSString).pathExtension)?.preferredMIMEType ?? "application/octet-stream"))
             }
-            guard await saveOpenComposeFirst() else { return }
+            guard leaveCount == ticket, await saveOpenComposeFirst() else { return }   // a click made while this loaded wins
             selectedID = m.id
             var d = ComposeDraft(from: sendAs.first { $0.sendAsEmail.lowercased() == full.from.email.lowercased() }?.fromLine ?? defaultFrom, to: full.to, cc: full.cc, bcc: full.bcc ?? "", subject: full.subject == "(no subject)" ? "" : full.subject, mode: .new)
             d.draftID = did; d.attachments = files
