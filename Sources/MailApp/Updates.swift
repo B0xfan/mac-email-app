@@ -32,6 +32,12 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
         set { controller?.updater.automaticallyChecksForUpdates = newValue; objectWillChange.send() }
     }
 
+    /// A fresh address each check, so a list remembered from an earlier check (GitHub's "latest" redirect) never hides a new release (John 2026-12-17).
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        guard let base = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String else { return nil }
+        return base + "?t=\(Int(Date().timeIntervalSince1970))"
+    }
+
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) { DispatchQueue.main.async { self.newerFound = true; self.lastChecked = updater.lastUpdateCheckDate } }
     func updaterDidNotFindUpdate(_ updater: SPUUpdater) { DispatchQueue.main.async { self.newerFound = false; self.lastChecked = updater.lastUpdateCheckDate } }
 
