@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import AppKit
 import MailCore
+import UniformTypeIdentifiers
 
 /// Opening, archiving, setting aside, undo, toasts, attachments and pins.
 extension MailStore {
@@ -10,10 +11,18 @@ extension MailStore {
     func open(_ m: Mail) async {
         if mailbox == .drafts, let did = draftMap[m.id] {
             if compose != nil, compose?.draftID == did { selectedID = m.id; return }   // already the open one: keep what is typed
-            guard let full = try? await gmail.message(id: m.id, full: true), await saveOpenComposeFirst() else { return }   // load first: a failed load must not leave a draft the open email does not know about
+            guard let full = try? await gmail.message(id: m.id, full: true) else { return }   // load first: a failed load must not leave a draft the open email does not know about
+            var files: [DraftAttachment] = []   // the draft's files come along: saving it again replaces the Gmail draft, so a missing file would be lost
+            for a in full.attachments {
+                guard let data = try? await gmail.attachment(messageID: m.id, attachmentID: a.attachmentID), !data.isEmpty else {
+                    error = "Could not download the attachments of this draft. Check the connection and try again."; return
+                }
+                files.append(DraftAttachment(name: a.name, data: data, mime: UTType(filenameExtension: (a.name as NSString).pathExtension)?.preferredMIMEType ?? "application/octet-stream"))
+            }
+            guard await saveOpenComposeFirst() else { return }
             selectedID = m.id
             var d = ComposeDraft(from: sendAs.first { $0.sendAsEmail.lowercased() == full.from.email.lowercased() }?.fromLine ?? defaultFrom, to: full.to, cc: full.cc, bcc: full.bcc ?? "", subject: full.subject == "(no subject)" ? "" : full.subject, mode: .new)
-            d.draftID = did
+            d.draftID = did; d.attachments = files
             d.restoredBodyHTML = full.html ?? TextTools.plainToHTML(full.text ?? "")
             if let last = full.references.split(separator: " ").last {   // a saved reply: it stays in its conversation when saved again or sent
                 d.threadID = full.threadID; d.references = full.references; d.inReplyTo = String(last)

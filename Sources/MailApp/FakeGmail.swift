@@ -33,6 +33,7 @@ final class FakeGmail: @unchecked Sendable {
     var requests = 0                      // every call to Gmail (the sign-in token calls are not counted)
     var labelsJSON = #"{"labels":[]}"#
     var drafts: [(draft: String, message: String)] = []
+    var draftRaws: [String] = []          // the whole saved email of each draft save, in order
     var draftSaves: [String] = []         // draft saves received, e.g. "new d1 thread=T5", "put d1 thread=-"
     var failDrafts = false                // saving a draft answers 400 (as offline, the save fails)
 
@@ -144,6 +145,7 @@ final class FakeGmail: @unchecked Sendable {
             let id = method == "POST" ? "d\(drafts.count + 1)" : String(rel.dropFirst("/drafts/".count))
             if method == "POST" { drafts.append((id, "m" + id)) }
             draftSaves.append("\(method == "POST" ? "new" : "put") \(id) thread=\(thread)")
+            draftRaws.append(String(decoding: Base64URL.decode((o["message"] as? [String: Any])?["raw"] as? String ?? "") ?? Data(), as: UTF8.self))
             return (200, "{\"id\":\"\(id)\"}")
         }
         if method == "POST", rel.hasSuffix("/trash") || rel.hasSuffix("/untrash") {

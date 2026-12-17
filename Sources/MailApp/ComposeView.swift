@@ -112,14 +112,14 @@ struct ComposeView: View {
                         .frame(minHeight: 220)
                     TranslateResultBox(model: translate, editor: editor, signature: store.settings.signature)
                     if !draft.v.attachments.isEmpty {
-                        HStack { ForEach(draft.v.attachments) { a in
-                            Button { draft.v.attachments.removeAll { $0.id == a.id } } label: { Label("\(a.name)  \u{2715}", systemImage: "paperclip") }
+                        FlowRow { ForEach(draft.v.attachments) { a in
+                            Button { draft.v.attachments.removeAll { $0.id == a.id } } label: { Label("\(a.name)  \u{2715}", systemImage: "paperclip").lineLimit(1).truncationMode(.middle) }
                                 .buttonStyle(MailButtonStyle(kind: .neutral, small: true)).help("Remove attachment")
                         } }
                     }
                     if !bigFiles.v.isEmpty {
-                        HStack { ForEach(bigFiles.v) { b in
-                            Button { bigFiles.v.removeAll { $0.id == b.id } } label: { Label("\(b.url.lastPathComponent)  \u{2715}", systemImage: "link") }
+                        FlowRow { ForEach(bigFiles.v) { b in
+                            Button { bigFiles.v.removeAll { $0.id == b.id } } label: { Label("\(b.url.lastPathComponent)  \u{2715}", systemImage: "link").lineLimit(1).truncationMode(.middle) }
                                 .buttonStyle(MailButtonStyle(kind: .neutral, small: true)).help("Too big to attach, so it is sent as a link (\(b.expiry == .never ? "no expiry" : "deleted from Drive after \(b.expiry.label)")). Click to remove.")
                         }
                     }
@@ -127,7 +127,7 @@ struct ComposeView: View {
                     if !draft.v.quoteHTML.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(draft.v.quoteHeader).font(Theme.small)
-                            Text(draft.v.quotePlain).font(Theme.small).lineLimit(8)
+                            Text(draft.v.quotePlain).font(Theme.small).textSelection(.enabled)   // the whole email, so it can be read while replying (the page scrolls)
                         }
                         .foregroundStyle(Theme.sub).padding(.leading, 12)
                         .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 3) }

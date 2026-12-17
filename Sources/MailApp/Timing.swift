@@ -378,18 +378,23 @@ struct FlowRow: Layout {
         let w = proposal.width ?? 600
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0
         for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
+            let z = fit(s, w)
             if x > 0, x + z.width > w { x = 0; y += line + spacing; line = 0 }
             x += z.width + spacing; line = max(line, z.height)
         }
         return CGSize(width: w, height: y + line)
     }
+    /// A child wider than the whole line gets the line's width (its text truncates) instead of pushing the window wider.
+    private func fit(_ s: LayoutSubview, _ w: CGFloat) -> CGSize {
+        let z = s.sizeThatFits(.unspecified)
+        return z.width <= w ? z : s.sizeThatFits(ProposedViewSize(width: w, height: nil))
+    }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = b.minX, y = b.minY, line: CGFloat = 0
         for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
+            let z = fit(s, b.width)
             if x > b.minX, x + z.width > b.maxX { x = b.minX; y += line + spacing; line = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: .unspecified)
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z))
             x += z.width + spacing; line = max(line, z.height)
         }
     }

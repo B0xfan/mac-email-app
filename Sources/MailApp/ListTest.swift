@@ -253,6 +253,7 @@ enum ListTest {
         if await !composeCursor() { ok = false }
         if await !composeReplace() { ok = false }
         if !layoutFits() { ok = false }
+        if !(await composeWide(into: dir)) { ok = false }
         // Design review finding 15: toasts are read aloud, once each
         var heard: [String] = []
         let realAnnounce = MailStore.announce
@@ -293,6 +294,30 @@ enum ListTest {
             check("compose cursor: \(to.isEmpty ? "with nobody to write to it starts on the To line" : "with an address filled in it does not") (\(String(describing: win.firstResponder.map { type(of: $0) })))", (win.firstResponder is NSTextView) == wantToLine)
             win.close()
         }
+        return ok
+    }
+
+    /// John 2026-12-17: three attachments with long names pushed the reply wider than the window, hiding Send, and only 8 lines of the email replied to showed.
+    static func composeWide(into dir: String) async -> Bool {
+        var ok = true
+        func check(_ n: String, _ c: Bool) { print((c ? "PASS " : "FAIL ") + n); if !c { ok = false } }
+        let store = Snapshots.sampleStore()
+        store.mailbox = .inbox; store.homeShown = false
+        store.openMail = store.inbox[0]; store.reply(store.inbox[0])
+        store.compose?.attachments = (54...56).map { DraftAttachment(name: "CleanYard 2026-12-17 at 7.12.\($0) AM with a long name.png", data: Data([1]), mime: "image/png") }
+        store.compose?.quotePlain = (1...10).map { "Line \($0) of the email being replied to." }.joined(separator: "\n")
+        let win = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 1280, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        win.appearance = NSAppearance(named: .aqua)
+        win.contentView = NSHostingView(rootView: MailRoot(store: store))
+        win.orderFront(nil)
+        await LiveTest.pump(1.5)
+        let path = "\(dir)/list-compose-attachments.png"
+        try? FileManager.default.removeItem(atPath: path)
+        LiveTest.grab(win, path)
+        win.close()
+        // the Send button is the only wide solid block of the accent colour in the reading pane
+        check("compose: with three long attachment names the Send button still shows in the window", tealRows(path, rgb: (14, 107, 115), tol: 12, need: 40, from: 770, to: 1280) > 0)
         return ok
     }
 
@@ -491,10 +516,13 @@ enum ListTest {
 
         await store.select(.drafts)
         store.draftMap["ldraft"] = "d9"
+        f.attachmentFor.insert("ldraft")
         await store.open(SelfTest.lsMail("ldraft", ["DRAFT"]))
+        check("draft: a reopened draft brings its attachment (\(store.compose?.attachments.map(\.name) ?? []))", store.compose?.attachments.map(\.name) == ["inv-ldraft.pdf"] && store.compose?.attachments.first?.data == Data("PDF!!".utf8))
         await type("reopened reply words")
         await store.select(.inbox)
         check("leave: a saved reply reopened from Drafts stays in its conversation when saved again (\(f.draftSaves.last ?? "no save"))", f.draftSaves.last == "put d9 thread=Tconv")
+        check("draft: saved again, the draft still has its attachment", f.draftRaws.last?.contains("inv-ldraft.pdf") == true)
 
         let before = f.draftSaves.count
         await fresh("new email words")
@@ -755,13 +783,13 @@ enum ListTest {
     }
 
     /// How many pixel rows of the list column hold a long run (`need` points) of one colour (the progress bar's fill).
-    static func tealRows(_ path: String, rgb: (Int, Int, Int), tol: Int, need: Double) -> Int {
+    static func tealRows(_ path: String, rgb: (Int, Int, Int), tol: Int, need: Double, from: Double = 224, to: Double = 760) -> Int {
         guard let d = try? Data(contentsOf: URL(fileURLWithPath: path)), let rep = NSBitmapImageRep(data: d) else { return 0 }
         let scale = Double(rep.pixelsWide) / 1280, longest = Int(need * scale)
         var px = [Int](repeating: 0, count: 5), rows = 0
         for y in 0..<rep.pixelsHigh {
             var run = 0, hit = false
-            for x in Int(224 * scale)..<min(rep.pixelsWide, Int(760 * scale)) {
+            for x in Int(from * scale)..<min(rep.pixelsWide, Int(to * scale)) {
                 rep.getPixel(&px, atX: x, y: y)
                 if abs(px[0] - rgb.0) <= tol && abs(px[1] - rgb.1) <= tol && abs(px[2] - rgb.2) <= tol { run += 1; if run >= longest { hit = true; break } } else { run = 0 }
             }
