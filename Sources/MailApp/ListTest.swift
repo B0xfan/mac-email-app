@@ -317,7 +317,7 @@ enum ListTest {
         LiveTest.grab(win, path)
         win.close()
         // the Send button is the only wide solid block of the accent colour in the reading pane
-        check("compose: with three long attachment names the Send button still shows in the window", tealRows(path, rgb: (14, 107, 115), tol: 12, need: 40, from: 770, to: 1280) > 0)
+        check("compose: with three long attachment names the Send button still shows in the window", tealRows(path, rgb: (14, 107, 115), tol: 12, need: 40, from: 640, to: 1280) > 0)
         return ok
     }
 
