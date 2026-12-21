@@ -40,9 +40,9 @@ extension MailStore {
 
     /// Opens Settings through SwiftUI's own action (registered by the main window). A hand-over nobody picked up is dropped, never left for a later visit.
     func showSettings() {
-        guard let open = AppDelegate.openSettings else { rulePrefill = nil; return }
+        guard let open = AppDelegate.openSettings else { rulePrefill = nil; settingsJump = nil; return }
         open()
-        Task { try? await Task.sleep(for: .seconds(3)); rulePrefill = nil }
+        Task { try? await Task.sleep(for: .seconds(3)); rulePrefill = nil; settingsJump = nil }
     }
 }
 

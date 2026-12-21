@@ -9,6 +9,8 @@ struct ComposeView: View {
     @StateObject private var draft: Box<ComposeDraft>
     @StateObject private var linkPrompt = Box(false)
     @StateObject private var linkURL = Box("https://")
+    @ObservedObject private var settings = AppSettings.shared   // the Templates menu follows changes made in Settings
+    @StateObject private var templateName = Box<String?>(nil)   // "Save This Email as a Template" asking for a name
     @StateObject private var problem = Box<String?>(nil)
     @StateObject private var picked = Box(0)
     @StateObject private var startText = Box<String?>(nil)   // the writing area as it opened, to tell whether anything was typed
@@ -97,16 +99,7 @@ struct ComposeView: View {
                     if showCc.v { field("Cc") { TextField("Name or email address", text: $draft.v.cc).textFieldStyle(.plain).focused($focus, equals: .cc) } }
                     if showBcc.v { field("Bcc") { TextField("Name or email address", text: $draft.v.bcc).textFieldStyle(.plain).focused($focus, equals: .bcc) } }
                     field("Subject") { TextField("What is this about?", text: $draft.v.subject).textFieldStyle(.plain) }
-                    HStack(spacing: 4) {
-                        fmt("bold", "Bold") { editor.bold() }
-                        fmt("italic", "Italic") { editor.italic() }
-                        fmt("underline", "Underline") { editor.underline() }
-                        fmt("link", "Insert link") { linkPrompt.v = true }
-                        fmt("list.bullet", "Bulleted list") { editor.bullets() }
-                        fmt("paperclip", "Attach a file") { attach() }
-                        Spacer()
-                        TranslateChip(model: translate, editor: editor, signature: store.settings.signature)
-                    }
+                    ViewThatFits(in: .horizontal) { formatRow(compact: false); formatRow(compact: true) }   // a narrow pane shows Templates as an icon
                     .padding(.vertical, 4).overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
                     EditorView(controller: editor, initialHTML: startHTML, placeholder: "Write your email")
                         .frame(minHeight: 220)
@@ -175,6 +168,11 @@ struct ComposeView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if draft.v.to.isEmpty { focus = .to } else { editor.focus() } }   // nobody to write to yet: the To line first
         }
         .sheet(isPresented: Binding(get: { !bigAsk.v.isEmpty }, set: { if !$0 { bigAsk.v = [] } })) { bigPanel }
+        .alert("Save as a template", isPresented: Binding(get: { templateName.v != nil }, set: { if !$0 { templateName.v = nil } })) {
+            TextField("Template name", text: Binding(get: { templateName.v ?? "" }, set: { templateName.v = $0 }))
+            Button("Save") { saveTemplate(named: templateName.v ?? "") }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("What you have written and the subject are saved, without your signature.") }
         .alert("Insert link", isPresented: $linkPrompt.v) {
             TextField("https://", text: $linkURL.v)
             Button("Add") { editor.link(linkURL.v) }
@@ -214,6 +212,53 @@ struct ComposeView: View {
             }
         }
         .padding(24).frame(width: 460).background(Theme.card)
+    }
+
+    private func formatRow(compact: Bool) -> some View {
+        HStack(spacing: 4) {
+            fmt("bold", "Bold") { editor.bold() }
+            fmt("italic", "Italic") { editor.italic() }
+            fmt("underline", "Underline") { editor.underline() }
+            fmt("link", "Insert link") { linkPrompt.v = true }
+            fmt("list.bullet", "Bulleted list") { editor.bullets() }
+            fmt("paperclip", "Attach a file") { attach() }
+            templatesMenu(compact: compact)
+            Spacer()
+            TranslateChip(model: translate, editor: editor, signature: store.settings.signature)
+        }
+    }
+
+    /// Templates (approved mockup 2026-12-21): pick one to put it in at the caret, or save this email as one.
+    private func templatesMenu(compact: Bool) -> some View {
+        Menu {
+            ForEach(Array(settings.templates.enumerated()), id: \.offset) { _, t in
+                Button(t.name) { draft.v.subject = t.subject(over: draft.v.subject); editor.insertAtCaret(t.html) }
+            }
+            if settings.templates.isEmpty { Button("No templates yet") {}.disabled(true) }
+            Divider()
+            Button("Save This Email as a Template...") { templateName.v = draft.v.subject }
+            Button("Edit Templates...") { store.settingsJump = .templates; store.showSettings() }
+        } label: {
+            HStack(spacing: 4) {
+                if compact { Image(systemName: "doc.text").accessibilityLabel("Templates") } else { Label("Templates", systemImage: "doc.text") }
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).accessibilityHidden(true)
+            }
+            .font(Theme.small.weight(.semibold)).foregroundStyle(Theme.acc).padding(.horizontal, 12).padding(.vertical, 4)
+            .background(Capsule().fill(Theme.card)).overlay(Capsule().stroke(Theme.acc, lineWidth: 1.5)).contentShape(Capsule())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().padding(.leading, 8)
+        .help("Put a saved email in, or save this one as a template")
+    }
+    private func saveTemplate(named name: String) {
+        Task {
+            let body = await editor.text()
+            guard let t = MailTemplate.from(body: body, signature: store.settings.signature, subject: draft.v.subject, name: name) else {
+                problem.v = "Write something first, then save it as a template."; return
+            }
+            settings.templates.append(t)
+            problem.v = nil
+            store.toast = ToastInfo(text: "Saved as the template \"\(t.name)\".")
+        }
     }
 
     private func sendNow() { ready { d, html in store.send(d, bodyHTML: html) } }

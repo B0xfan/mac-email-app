@@ -3,7 +3,7 @@ import AppKit
 import MailCore
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case accounts = "Accounts", signatures = "Signatures", quickReplies = "Quick Replies", away = "Away Message", rules = "Rules", sending = "Sending", inbox = "Inbox", layout = "Layout", swipe = "Swipe", menuBar = "Menu Bar", todo = "To-do", keyboard = "Keyboard"
+    case accounts = "Accounts", signatures = "Signatures", quickReplies = "Quick Replies", templates = "Templates", away = "Away Message", rules = "Rules", sending = "Sending", inbox = "Inbox", layout = "Layout", swipe = "Swipe", menuBar = "Menu Bar", todo = "To-do", keyboard = "Keyboard"
     case claude = "Claude Access", appearance = "Appearance", home = "Home Screen", recent = "Recently Seen", defaultApp = "Default App", senders = "New Senders", privacy = "Privacy", storage = "Storage", updates = "Updates"
     var id: String { rawValue }
 }
@@ -21,7 +21,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var blurb: String {
         switch self {
         case .general: return "Your account, the default email app and updates."
-        case .writing: return "Signatures, quick replies, your away message and sending."
+        case .writing: return "Signatures, quick replies, templates, your away message and sending."
         case .inbox: return "How the inbox behaves and who reaches it."
         case .appearance: return "How Audrey Mail looks on your Mac."
         case .keyboard: return "Single-key shortcuts and trackpad swipes."
@@ -32,7 +32,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var sections: [SettingsSection] {
         switch self {
         case .general: return [.accounts, .defaultApp, .updates]
-        case .writing: return [.signatures, .quickReplies, .away, .sending]
+        case .writing: return [.signatures, .quickReplies, .templates, .away, .sending]
         case .inbox: return [.inbox, .rules, .senders, .recent]
         case .appearance: return [.appearance, .layout, .home, .menuBar]
         case .keyboard: return [.keyboard, .swipe]
@@ -83,6 +83,7 @@ struct SettingsView: View {
                 .onAppear { show(sec.v, proxy) }
                 .onChange(of: sec.v) { _, s in show(s, proxy) }
                 .onChange(of: app.store.rulePrefill, initial: true) { if $1 != nil { sec.v = .rules; proxy.scrollTo(SettingsSection.rules, anchor: .top) } }   // also when Rules is already the section, scrolled away from
+                .onChange(of: app.store.settingsJump, initial: true) { if let s = $1 { sec.v = s; proxy.scrollTo(s, anchor: .top) } }   // "Edit Templates..." from the email window
             }
         }
         .foregroundStyle(Theme.text).frame(minWidth: 820, minHeight: 480)
@@ -122,6 +123,9 @@ struct SettingsView: View {
         case .quickReplies:
             head("Quick Replies", "Short answers shown under each open email. Drag to change the order. These stay on this Mac.")
             QuickRepliesEditor(settings: settings)
+        case .templates:
+            head("Templates", "Whole emails you send often. Pick one from Templates when writing. These stay on this Mac.")
+            TemplatesEditor(settings: settings)
         case .away:
             head("Away Message", "Gmail sends this reply for you, even when your Mac is off.")
             AwayPanel(store: app.store)

@@ -56,6 +56,8 @@ enum HomePreview: String, CaseIterable {
     @Published var swipeLeft: SwipeAction { didSet { d.set(swipeLeft.rawValue, forKey: "swipeLeft") } }
     /// Short answers shown under each open email. Kept on this Mac (Gmail has no place for them).
     @Published var quickReplies: [String] { didSet { d.set(quickReplies, forKey: "quickReplies") } }
+    /// Whole emails picked from Templates when writing. Kept on this Mac, like Quick Replies.
+    @Published var templates: [MailTemplate] { didSet { d.set(try? JSONEncoder().encode(templates), forKey: "templates") } }
     // Phase 4
     @Published var readerOnTop: Bool { didSet { d.set(readerOnTop, forKey: "readerOnTop") } }
     @Published var previewLines: Int { didSet { d.set(previewLines, forKey: "previewLines") } }
@@ -102,6 +104,7 @@ enum HomePreview: String, CaseIterable {
         swipeRight = SwipeAction(rawValue: d.string(forKey: "swipeRight") ?? "") ?? .archive
         swipeLeft = SwipeAction(rawValue: d.string(forKey: "swipeLeft") ?? "") ?? .aside
         quickReplies = d.stringArray(forKey: "quickReplies") ?? AppSettings.defaultQuickReplies
+        templates = d.data(forKey: "templates").flatMap { try? JSONDecoder().decode([MailTemplate].self, from: $0) } ?? []
         readerOnTop = d.object(forKey: "readerOnTop") as? Bool ?? false
         previewLines = min(max(d.object(forKey: "previewLines") as? Int ?? 1, 0), 2)
         senderPictures = d.object(forKey: "senderPictures") as? Bool ?? false

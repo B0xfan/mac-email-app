@@ -74,7 +74,7 @@ enum TranslateText {
     /// The body without the writer's signature (signatures are not translated), and the signature if the body ended with it.
     static func splitSignature(_ body: String, signature: String) -> (text: String, signature: String) {
         let sig = norm(signature), t = norm(body)
-        guard !sig.isEmpty, t.hasSuffix(sig) else { return (t, "") }
+        guard !sig.isEmpty, t == sig || t.hasSuffix("\n" + sig) else { return (t, "") }   // whole lines only: "Best, John" keeps its John
         return (String(t.dropLast(sig.count)).trimmingCharacters(in: .whitespacesAndNewlines), sig)
     }
 

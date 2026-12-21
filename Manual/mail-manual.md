@@ -26,10 +26,11 @@ Audrey Mail is a Mac email app for Gmail. This manual says what each part does a
 13. [Translate](#translate)
 14. [Claude access](#claude-access)
 15. [Quick Reply](#quick-reply)
-16. [Settings and accounts](#settings-and-accounts)
-17. [What works when your Mac is off](#what-works-when-your-mac-is-off)
-18. [Keyboard shortcuts](#keyboard-shortcuts)
-19. [Using this help](#using-this-help)
+16. [Templates](#templates)
+17. [Settings and accounts](#settings-and-accounts)
+18. [What works when your Mac is off](#what-works-when-your-mac-is-off)
+19. [Keyboard shortcuts](#keyboard-shortcuts)
+20. [Using this help](#using-this-help)
 
 ## Getting started
 
@@ -284,6 +285,12 @@ When you turn the switch on, Audrey Mail adds one entry to the Claude app's own 
 
 Short answer buttons sit under an open email, such as "Thanks!". Click one to start a reply with that text. You still press Send yourself. To change them, open Settings, **Quick Replies**, where you can edit, remove, add (**Add a Quick Reply**) and drag to reorder. They stay on this Mac.
 
+## Templates
+
+A template is a whole email you send often, saved with a name, an optional subject and its text. When you write an email, reply or forward, click **Templates** above the text and pick one. Its text goes in where you are typing, above your signature, and its subject fills the Subject line if that is still empty (a reply keeps its "Re:"). You can change the text before you send.
+
+To save what you are writing as a template, click **Templates**, then **Save This Email as a Template...** and give it a name. Your signature is left out. To add, edit, remove or reorder templates, open Settings, **Templates** (or **Edit Templates...** in the same menu). Templates are plain text and stay on this Mac.
+
 ## Settings and accounts
 
 Open Settings with Command-comma (Audrey Mail's Settings window is the Mac's standard one, so the usual shortcut opens it).
@@ -297,6 +304,7 @@ The list on the left has seven pages. Each page holds sections with their own he
 | General | Updates | Checks for new versions of Audrey Mail. |
 | Writing | Signatures | Your signature for new emails. |
 | Writing | Quick Replies | The short answers under an email. |
+| Writing | Templates | Whole emails you send often, picked from **Templates** when writing. |
 | Writing | Away message | An automatic out-of-office reply: on or off, first and last day (or "Until I turn it off"), subject, message, and "Only reply to people in my contacts". Gmail sends it even when your Mac is off. A strip at the top of the inbox shows while it is on, with **Turn Off**. |
 | Writing | Sending | How long you have to change your mind after you press Send. |
 | Inbox | Inbox | How often Audrey Mail checks, and what opens after you archive. |

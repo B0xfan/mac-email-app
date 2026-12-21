@@ -257,6 +257,11 @@ final class MessageWebView: WKWebView {
         guard let d = try? JSONEncoder().encode(html), let lit = String(data: d, encoding: .utf8) else { return }
         run("var e=document.getElementById('ed');e.focus();document.execCommand('selectAll');document.execCommand('insertHTML',false,\(lit))")
     }
+    /// Puts text in where the caret is (the top line when the caret is outside the writing area), so Command-Z undoes it.
+    func insertAtCaret(_ html: String) {
+        guard let d = try? JSONEncoder().encode(html), let lit = String(data: d, encoding: .utf8) else { return }
+        run("var e=document.getElementById('ed'),s=getSelection(),r=s.rangeCount&&e.contains(s.getRangeAt(0).startContainer)?s.getRangeAt(0).cloneRange():null;e.focus();if(!r){r=document.createRange();r.setStart(e.firstChild||e,0);r.collapse(true)}s.removeAllRanges();s.addRange(r);document.execCommand('insertHTML',false,\(lit))")
+    }
     func html() async -> String {
         guard let web else { return "" }
         return await withCheckedContinuation { c in

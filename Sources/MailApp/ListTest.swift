@@ -254,6 +254,7 @@ enum ListTest {
         if await !composeReplace() { ok = false }
         if !layoutFits() { ok = false }
         if !(await composeWide(into: dir)) { ok = false }
+        if !(await composeTemplates(into: dir)) { ok = false }
         // Design review finding 15: toasts are read aloud, once each
         var heard: [String] = []
         let realAnnounce = MailStore.announce
@@ -318,6 +319,72 @@ enum ListTest {
         win.close()
         // the Send button is the only wide solid block of the accent colour in the reading pane
         check("compose: with three long attachment names the Send button still shows in the window", tealRows(path, rgb: (14, 107, 115), tol: 12, need: 40, from: 640, to: 1280) > 0)
+        return ok
+    }
+
+    /// Templates (John 2026-12-21): the pure rules, the real writing area putting one in above the signature, and pictures of both screens.
+    static func composeTemplates(into dir: String) async -> Bool {
+        var ok = true
+        func check(_ n: String, _ c: Bool) { print((c ? "PASS " : "FAIL ") + n); if !c { ok = false } }
+        let t = MailTemplate(name: "Workshop details", subject: "Workshop details", text: "Hi,\n\nThanks for asking <about> the workshop.")
+        check("templates: the subject fills only an empty one; a reply keeps its Re:", t.subject(over: " ") == "Workshop details" && t.subject(over: "Re: Venue") == "Re: Venue"
+              && MailTemplate(name: "n", subject: "", text: "x").subject(over: "") == "")
+        check("templates: the text goes in as plain text, line breaks kept, nothing read as code", t.html == "Hi,<br><br>Thanks for asking &lt;about&gt; the workshop.")
+        let saved = MailTemplate.from(body: "Hello there\n\nJohn\nCosta Rica", signature: "John\nCosta Rica", subject: " Invoice ", name: "")
+        check("templates: saving an email leaves the signature out and names it from the subject",
+              saved == MailTemplate(name: "Invoice", subject: "Invoice", text: "Hello there") && MailTemplate.from(body: "John", signature: "John", subject: "", name: "x") == nil)
+        check("templates: a reply saved as a template drops its Re:, and a signature word inside a line stays",
+              MailTemplate.from(body: "Sure.", signature: "", subject: "Re: Fwd: Venue", name: "") == MailTemplate(name: "Venue", subject: "Venue", text: "Sure.")
+              && MailTemplate.from(body: "Thanks.\nBest, John", signature: "John", subject: "", name: "x")?.text == "Thanks.\nBest, John")
+        let round = try? JSONDecoder().decode([MailTemplate].self, from: JSONEncoder().encode([t]))
+        check("templates: saved and read back unchanged", round == [t])
+
+        // the real writing area: the template goes in on the top line, the signature stays below it
+        let c = EditorController()
+        let ew = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 600, height: 300), styleMask: [.borderless], backing: .buffered, defer: false)
+        ew.isReleasedWhenClosed = false
+        ew.contentView = NSHostingView(rootView: EditorView(controller: c, initialHTML: ComposeStart.html(signature: "John\nCosta Rica"), placeholder: ""))
+        ew.orderFront(nil)
+        for _ in 0..<50 where await c.loadedText() == nil { await LiveTest.pump(0.1) }
+        c.insertAtCaret(t.html)
+        await LiveTest.pump(0.5)
+        let body = await c.text().trimmingCharacters(in: .whitespacesAndNewlines)
+        check("templates: picked in a new email, the text sits above the signature (\(body.debugDescription))",
+              body.hasPrefix("Hi,\n\nThanks for asking <about> the workshop.") && body.hasSuffix("John\nCosta Rica"))
+        ew.close()
+
+        // pictures: the email window with the Templates button, and Settings > Writing > Templates with two saved
+        let settings = AppSettings.shared, old = settings.templates
+        defer { settings.templates = old }
+        settings.templates = [t, MailTemplate(name: "Invoice reminder", subject: "Invoice for this month", text: "Hi,\nJust a friendly note.")]
+        let store = Snapshots.sampleStore()
+        store.mailbox = .inbox; store.homeShown = false
+        store.newCompose(); store.compose?.to = "dana@example.com"
+        let win = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 1280, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        win.appearance = NSAppearance(named: .aqua)
+        win.contentView = NSHostingView(rootView: MailRoot(store: store))
+        win.orderFront(nil)
+        await LiveTest.pump(1.5)
+        let cp = "\(dir)/list-compose-templates.png"
+        try? FileManager.default.removeItem(atPath: cp)
+        LiveTest.grab(win, cp)
+        win.setContentSize(NSSize(width: 980, height: 900))   // the smallest window: Templates must still fit, as an icon if need be
+        await LiveTest.pump(1.0)
+        LiveTest.grab(win, "\(dir)/list-compose-templates-narrow.png")
+        win.close()
+        check("templates: the email window draws with the Templates button (picture is not blank)", ((try? FileManager.default.attributesOfItem(atPath: cp)[.size] as? Int) ?? 0) > 5_000)
+        let sw = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 960, height: 760), styleMask: [.borderless], backing: .buffered, defer: false)
+        sw.isReleasedWhenClosed = false
+        sw.appearance = NSAppearance(named: .aqua)
+        sw.contentView = NSHostingView(rootView: SettingsView(app: AppModel.current ?? AppModel(), openBlocked: {}, start: .templates))
+        sw.orderFront(nil)
+        await LiveTest.pump(1.0)
+        let sp = "\(dir)/list-settings-templates.png"
+        try? FileManager.default.removeItem(atPath: sp)
+        LiveTest.grab(sw, sp)
+        sw.close()
+        check("templates: Settings > Writing > Templates draws (picture is not blank)", ((try? FileManager.default.attributesOfItem(atPath: sp)[.size] as? Int) ?? 0) > 5_000)
         return ok
     }
 

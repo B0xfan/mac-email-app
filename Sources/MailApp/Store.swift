@@ -79,6 +79,7 @@ enum ComposeMode: Equatable, Codable { case new, reply(String), forward(String) 
     var ruleNames: [String: String] = [:]   // label id -> name
     var rulesError: String?
     var rulePrefill: String?   // "Make a rule from this email" hands the From over
+    var settingsJump: SettingsSection?   // "Edit Templates..." opens Settings on that section
     var loading = false
     var error: String?
     var confirmBlockAll = false
