@@ -282,6 +282,7 @@ struct TranslateChip: View {
     @ObservedObject private var tr = Translator.shared
     let editor: EditorController
     let signature: String
+    var compact = false   // a narrow email pane shows only the globe
     var body: some View {
         if Translator.available {
             Menu {
@@ -289,7 +290,10 @@ struct TranslateChip: View {
                     Button(l.name) { model.choose(l.code); Task { await model.run(editor: editor, signature: signature) } }
                 }
             } label: {
-                Label(model.busy ? "Translating..." : "Translate to \(model.targetName)", systemImage: "globe")
+                Group {
+                    if compact { Image(systemName: "globe").accessibilityLabel(model.busy ? "Translating..." : "Translate to \(model.targetName)") }
+                    else { Label(model.busy ? "Translating..." : "Translate to \(model.targetName)", systemImage: "globe") }
+                }
                     .font(Theme.small.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 4)
                     .background(Capsule().fill(Theme.selStrong)).overlay(Capsule().stroke(Theme.acc, lineWidth: 1.5))
             } primaryAction: { Task { await model.run(editor: editor, signature: signature) } }

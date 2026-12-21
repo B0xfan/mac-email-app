@@ -99,7 +99,7 @@ struct ComposeView: View {
                     if showCc.v { field("Cc") { TextField("Name or email address", text: $draft.v.cc).textFieldStyle(.plain).focused($focus, equals: .cc) } }
                     if showBcc.v { field("Bcc") { TextField("Name or email address", text: $draft.v.bcc).textFieldStyle(.plain).focused($focus, equals: .bcc) } }
                     field("Subject") { TextField("What is this about?", text: $draft.v.subject).textFieldStyle(.plain) }
-                    ViewThatFits(in: .horizontal) { formatRow(compact: false); formatRow(compact: true) }   // a narrow pane shows Templates as an icon
+                    ViewThatFits(in: .horizontal) { formatRow(compact: false); formatRow(compact: true) }   // a narrow pane shows Templates and Translate as icons
                     .padding(.vertical, 4).overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
                     EditorView(controller: editor, initialHTML: startHTML, placeholder: "Write your email")
                         .frame(minHeight: 220)
@@ -224,7 +224,7 @@ struct ComposeView: View {
             fmt("paperclip", "Attach a file") { attach() }
             templatesMenu(compact: compact)
             Spacer()
-            TranslateChip(model: translate, editor: editor, signature: store.settings.signature)
+            TranslateChip(model: translate, editor: editor, signature: store.settings.signature, compact: compact)
         }
     }
 
